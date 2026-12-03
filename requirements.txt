@@ -1,0 +1,7 @@
+requests>=2.31
+Pillow>=10.0
+numpy<2
+moviepy==1.0.3
+imageio-ffmpeg>=0.4.9
+edge-tts>=6.1
+openai>=1.30

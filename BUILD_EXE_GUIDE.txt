@@ -1,0 +1,31 @@
+FACTEX AI — Portable Windows EXE build
+
+IMPORTANT:
+This package contains the source and an automated Windows build workflow.
+It is NOT itself the compiled EXE. The build must run on a Windows runner.
+
+To create the EXE without installing Python on your own PC:
+1. Create/sign in to a GitHub account.
+2. Create a new EMPTY repository named FACTEX-AI (Public or Private).
+3. Upload the contents of this folder to the repository (not the outer folder).
+   Make sure .github/workflows/build-windows.yml is included.
+4. Open the repository's Actions tab.
+5. Select "Build FACTEX AI for Windows" on the left.
+6. Click "Run workflow" and confirm.
+7. Wait for the green check mark (the first build can take several minutes).
+8. Open the completed workflow run and download the artifact named
+   FACTEX-AI-Windows-x64.
+9. Extract the downloaded artifact. Double-click FACTEX AI.exe.
+
+No Python installation is required on the computer that RUNS the finished EXE.
+GitHub performs the Windows build. A GitHub account is required to trigger it.
+
+API KEY NOTE:
+The current app asks for a Pexels API key and optional OpenAI API key each time.
+This version does not save API keys to disk. Do not share keys or screenshots
+containing them. OpenAI API usage is billed separately from ChatGPT.
+
+TECHNICAL LIMITATION:
+This is an initial portable build pipeline, not a digitally signed installer.
+Windows SmartScreen may show an unknown-publisher warning. Only run the EXE
+you built from your own repository and inspect the workflow result.
