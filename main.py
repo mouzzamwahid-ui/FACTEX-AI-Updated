@@ -27,6 +27,17 @@ FACTS = [
     ("nature", "Flamingos get their pink color largely from pigments in the food they eat, including algae and tiny crustaceans.", "flamingos lake"),
     ("earth", "Earth is not a perfect sphere. Its rotation makes it bulge slightly around the equator.", "planet earth space"),
     ("animals", "Wombats produce cube-shaped droppings. The shape forms inside their intestines.", "wombat wildlife"),
+    ("animals", "The axolotl can regrow lost limbs and repair parts of its spinal cord, heart and brain. Scientists study it to understand tissue regeneration.", "axolotl salamander"),
+    ("animals", "The mantis shrimp has an unusually complex visual system. It detects types of light humans cannot see, including ultraviolet light.", "peacock mantis shrimp underwater"),
+    ("animals", "Some jellyfish can revert to an earlier life stage instead of simply aging forward. This unusual ability earned one species the nickname immortal jellyfish, although it can still die.", "immortal jellyfish turritopsis"),
+    ("animals", "The star-nosed mole has a ring of tiny, highly sensitive tentacles around its nose. It uses them to feel its way around and identify food remarkably quickly.", "star nosed mole"),
+    ("animals", "The pistol shrimp snaps one claw so quickly that it creates a cavitation bubble. When the bubble collapses, it produces a powerful shock wave and a flash of light.", "pistol shrimp snapping claw"),
+    ("nature", "Some fungi can infect insects and influence their behavior. The so-called zombie-ant fungus can make an infected ant climb before the fungus grows from its body.", "cordyceps zombie ant fungus"),
+    ("earth", "There are lakes beneath Antarctica's ice. Some have remained isolated under thick ice for extremely long periods, making them unusual environments for scientific research.", "antarctica subglacial lake"),
+    ("science", "A lightning strike can create a glassy structure in sand called a fulgurite. It forms when the intense heat fuses grains along the lightning's path.", "fulgurite lightning glass sand"),
+    ("space", "On Saturn's moon Titan, rivers and lakes contain liquid methane and ethane rather than water. Its landscape has features that resemble Earth's water cycle, but with different chemicals.", "titan moon methane lakes nasa"),
+    ("space", "Neutron stars are so dense that a tiny amount of their material would have an enormous mass on Earth. They are the compact remnants of certain exploded stars.", "neutron star space illustration"),
+    ("history", "Ancient Roman concrete can survive in seawater for centuries. Researchers have studied how its ingredients and chemical reactions may help explain its durability.", "ancient roman concrete underwater"),
 ]
 
 def get_script(topic, openai_key=""):
@@ -230,14 +241,14 @@ class App:
         tk.Label(root,text="FACTEX AI",bg="#10131b",fg="white",font=("Segoe UI",26,"bold")).pack(pady=(18,0))
         tk.Label(root,text="Turn facts into vertical YouTube Shorts automatically",bg="#10131b",fg="#9ca3af",font=("Segoe UI",10)).pack(pady=(0,16))
         panel=tk.Frame(root,bg="#1b2130",padx=18,pady=16); panel.pack(fill="x",padx=22)
-        self.add_label(panel,"Fact topic (e.g. wombats, bizarre animals, mysterious discoveries, unexplained phenomena)")
-        self.topic=tk.Entry(panel,font=("Segoe UI",12),bg="#2b3345",fg="white",insertbackground="white",relief="flat"); self.topic.pack(fill="x",pady=(5,12),ipady=7); self.topic.insert(0,"space")
+        self.add_label(panel,"Fact topic (optional — leave blank for a random real mystery fact)")
+        self.topic=tk.Entry(panel,font=("Segoe UI",12),bg="#2b3345",fg="white",insertbackground="white",relief="flat"); self.topic.pack(fill="x",pady=(5,12),ipady=7); self.topic.insert(0,"")
         self.add_label(panel,"OpenAI API key (optional — improves script generation; footage search does not need a key)")
         self.oai=tk.Entry(panel,show="•",font=("Segoe UI",11),bg="#2b3345",fg="white",insertbackground="white",relief="flat"); self.oai.pack(fill="x",pady=(5,12),ipady=7)
         self.add_label(panel,"Narration voice")
         self.voice=ttk.Combobox(panel,values=["en-US-GuyNeural","en-US-AriaNeural","en-GB-RyanNeural","en-GB-SoniaNeural"],state="readonly"); self.voice.set("en-US-GuyNeural"); self.voice.pack(fill="x",pady=(5,12))
-        self.btn=ttk.Button(panel,text="GENERATE MY FACTS SHORT",command=self.start); self.btn.pack(fill="x",pady=(8,0))
-        self.status=tk.Label(root,text="Ready. Searches Commons, NASA and YouTube; no Pexels key required.",bg="#10131b",fg="#93c5fd",font=("Segoe UI",10)); self.status.pack(pady=14)
+        self.btn=ttk.Button(panel,text="GENERATE A FACT SHORT",command=self.start); self.btn.pack(fill="x",pady=(8,0))
+        self.status=tk.Label(root,text="Ready. Leave topic blank and click Generate for a random fact short.",bg="#10131b",fg="#93c5fd",font=("Segoe UI",10)); self.status.pack(pady=14)
         self.log=tk.Text(root,height=12,bg="#0b0e14",fg="#cbd5e1",insertbackground="white",relief="flat",font=("Consolas",9)); self.log.pack(fill="both",expand=True,padx=22,pady=(0,18))
         self.root.after(300,self.poll)
     def add_label(self,parent,text): tk.Label(parent,text=text,bg="#1b2130",fg="#d1d5db",font=("Segoe UI",9,"bold")).pack(anchor="w")
@@ -250,7 +261,10 @@ class App:
         self.root.after(300,self.poll)
     def start(self):
         topic=self.topic.get().strip(); oai=self.oai.get().strip()
-        if not topic: messagebox.showwarning("Missing topic","Enter a fact topic first."); return
+        if not topic:
+            # One-click mode: select a real, prewritten fact and use its visual search phrase.
+            topic=random.choice(FACTS)[2]
+            self.logmsg("Random fact selected: " + topic)
         self.btn.config(state="disabled"); threading.Thread(target=self.work,args=(topic,oai,self.voice.get()),daemon=True).start()
     def work(self,topic,oai,voice):
         try:
