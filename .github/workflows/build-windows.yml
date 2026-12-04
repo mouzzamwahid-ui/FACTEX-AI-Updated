@@ -21,7 +21,7 @@ jobs:
           pip install pyinstaller
       - name: Build standalone executable
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name "FACTEX AI" --collect-all imageio_ffmpeg --collect-all moviepy --collect-all edge_tts --collect-all PIL --collect-all numpy main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name "FACTEX AI" --collect-all imageio_ffmpeg --collect-all moviepy --collect-all edge_tts --collect-all PIL --collect-all numpy --collect-all yt_dlp main.py
       - name: Package portable app
         shell: pwsh
         run: |
