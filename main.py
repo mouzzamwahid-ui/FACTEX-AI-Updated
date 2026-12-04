@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import tkinter as tk
 from tkinter import ttk, messagebox
 import requests
+import yt_dlp
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import edge_tts
@@ -88,18 +89,75 @@ def nasa_video(query):
             continue
     return None
 
+def clean_search_query(text):
+    """Turn a narration sentence into a short visual-search phrase."""
+    text = re.sub(r"https?://\S+", " ", text.lower())
+    text = re.sub(r"[^a-z0-9\s-]", " ", text)
+    stop = {"the","a","an","and","or","but","is","are","was","were","be","been","being","to","of","in","on","at","for","with","by","from","that","this","these","those","it","they","their","its","as","about","into","than","once","twice","produce","produces","produced","have","has","had","can","could","will","would","may","might","scientists","study","discover","discovered","fact","here","there"}
+    words = [w for w in text.split() if w not in stop and len(w) > 1]
+    return " ".join(words[:7])
+
+def youtube_video(query):
+    """Search publicly available YouTube results via yt-dlp. No API key required."""
+    opts = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": False,
+            "noplaylist": True, "socket_timeout": 20}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info("ytsearch8:" + query, download=False)
+    entries = info.get("entries") or []
+    random.shuffle(entries)
+    for entry in entries:
+        if not entry or not entry.get("webpage_url"):
+            continue
+        # Do not select livestreams or extremely short/long results for stock-style scenes.
+        duration = entry.get("duration") or 0
+        if entry.get("is_live") or (duration and (duration < 4 or duration > 900)):
+            continue
+        return {"url": entry["webpage_url"], "source": "YouTube (yt-dlp)",
+                "title": entry.get("title", query), "license": "YouTube standard/platform license; reuse only with permission or a suitable license",
+                "creator": entry.get("uploader", "Uploader not listed"), "page": entry["webpage_url"], "social_url": True}
+    return None
+
+def download_social_video(item, dest):
+    """Download a public, accessible video URL with yt-dlp; does not bypass access controls."""
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True,
+            "format": "best[ext=mp4]/best", "outtmpl": str(dest.with_suffix(".%(ext)s")),
+            "merge_output_format": "mp4", "socket_timeout": 30, "retries": 2}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        ydl.download([item["url"]])
+    matches = list(dest.parent.glob(dest.stem + ".*"))
+    matches = [p for p in matches if p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")]
+    if not matches:
+        raise RuntimeError("The social video could not be downloaded. It may be private, restricted, or unsupported.")
+    result = max(matches, key=lambda p: p.stat().st_size)
+    if result.stat().st_size < 10000:
+        result.unlink(missing_ok=True)
+        raise RuntimeError("Downloaded video was unexpectedly small.")
+    return result
+
 def find_video(query):
-    # Prefer Commons because its item metadata provides explicit license information.
-    for provider in (commons_video, nasa_video):
-        try:
-            result = provider(query)
-            if result: return result
-        except Exception:
-            pass
-    raise RuntimeError("No matching video found in Wikimedia Commons or NASA for: " + query +
-                       ". Try a broader topic such as 'ocean', 'space', or 'wildlife'.")
+    """Try increasingly broad, topic-aware searches across Commons, NASA and YouTube."""
+    clean = clean_search_query(query)
+    candidates = []
+    for q in (query, clean, " ".join(clean.split()[:4]), " ".join(clean.split()[:2])):
+        q = q.strip()
+        if q and q.lower() not in [x.lower() for x in candidates]: candidates.append(q)
+    errors = []
+    # Search sources in a fallback ladder: specific phrase first, then shorter keywords.
+    for q in candidates:
+        for provider in (commons_video, nasa_video, youtube_video):
+            try:
+                result = provider(q)
+                if result:
+                    result["search_query"] = q
+                    return result
+            except Exception as exc:
+                errors.append(str(exc)[:160])
+    raise RuntimeError("No usable footage found for: " + query + ". Tried: " + "; ".join(candidates) +
+                       ". Try a shorter species/place name, or paste a public video URL you have permission to reuse.")
 
 def download_video(item, dest):
+    if item.get("social_url"):
+        return download_social_video(item, dest)
     url = item["url"]
     ext = Path(url.split("?")[0]).suffix or ".mp4"
     dest = dest.with_suffix(ext)
@@ -172,14 +230,14 @@ class App:
         tk.Label(root,text="FACTEX AI",bg="#10131b",fg="white",font=("Segoe UI",26,"bold")).pack(pady=(18,0))
         tk.Label(root,text="Turn facts into vertical YouTube Shorts automatically",bg="#10131b",fg="#9ca3af",font=("Segoe UI",10)).pack(pady=(0,16))
         panel=tk.Frame(root,bg="#1b2130",padx=18,pady=16); panel.pack(fill="x",padx=22)
-        self.add_label(panel,"Fact topic (e.g. octopus, space, ocean, wildlife)")
+        self.add_label(panel,"Fact topic (e.g. wombats, bizarre animals, mysterious discoveries, unexplained phenomena)")
         self.topic=tk.Entry(panel,font=("Segoe UI",12),bg="#2b3345",fg="white",insertbackground="white",relief="flat"); self.topic.pack(fill="x",pady=(5,12),ipady=7); self.topic.insert(0,"space")
         self.add_label(panel,"OpenAI API key (optional — improves script generation; footage search does not need a key)")
         self.oai=tk.Entry(panel,show="•",font=("Segoe UI",11),bg="#2b3345",fg="white",insertbackground="white",relief="flat"); self.oai.pack(fill="x",pady=(5,12),ipady=7)
         self.add_label(panel,"Narration voice")
         self.voice=ttk.Combobox(panel,values=["en-US-GuyNeural","en-US-AriaNeural","en-GB-RyanNeural","en-GB-SoniaNeural"],state="readonly"); self.voice.set("en-US-GuyNeural"); self.voice.pack(fill="x",pady=(5,12))
         self.btn=ttk.Button(panel,text="GENERATE MY FACTS SHORT",command=self.start); self.btn.pack(fill="x",pady=(8,0))
-        self.status=tk.Label(root,text="Ready. No Pexels API key required.",bg="#10131b",fg="#93c5fd",font=("Segoe UI",10)); self.status.pack(pady=14)
+        self.status=tk.Label(root,text="Ready. Searches Commons, NASA and YouTube; no Pexels key required.",bg="#10131b",fg="#93c5fd",font=("Segoe UI",10)); self.status.pack(pady=14)
         self.log=tk.Text(root,height=12,bg="#0b0e14",fg="#cbd5e1",insertbackground="white",relief="flat",font=("Consolas",9)); self.log.pack(fill="both",expand=True,padx=22,pady=(0,18))
         self.root.after(300,self.poll)
     def add_label(self,parent,text): tk.Label(parent,text=text,bg="#1b2130",fg="#d1d5db",font=("Segoe UI",9,"bold")).pack(anchor="w")
@@ -197,13 +255,18 @@ class App:
     def work(self,topic,oai,voice):
         try:
             self.logmsg("Writing a fact script..."); script=get_script(topic,oai); (OUTPUT_DIR/"last_script.txt").write_text(script,encoding="utf-8")
-            scenes=split_scenes(script); self.logmsg("Script ready. Finding footage from Wikimedia Commons and NASA...")
-            queries=[topic+" "+" ".join(scene.split()[:5]) for scene in scenes]
+            scenes=split_scenes(script); self.logmsg("Script ready. Searching for matching footage across Wikimedia Commons, NASA and YouTube...")
+            queries=[]
+            topic_terms = clean_search_query(topic)
+            for scene in scenes:
+                scene_terms = clean_search_query(scene)
+                # Put the subject first; avoid long sentence-like search strings.
+                queries.append(" ".join(x for x in (topic_terms, scene_terms) if x)[:140])
             found={}
             with ThreadPoolExecutor(max_workers=4) as pool:
                 futures={pool.submit(find_video,q):i for i,q in enumerate(queries)}
                 for future in as_completed(futures):
-                    i=futures[future]; item=future.result(); self.logmsg(f"Downloading footage {i+1}/{len(scenes)}: {item['source']}")
+                    i=futures[future]; item=future.result(); self.logmsg(f"Downloading footage {i+1}/{len(scenes)}: {item['source']} — {item.get('search_query', topic)}")
                     path=download_video(item,TEMP_DIR/f"scene_{i}"); found[i]=(scenes[i],path,item)
             ordered=[(found[i][0],found[i][1]) for i in range(len(scenes))]
             credits=[]
