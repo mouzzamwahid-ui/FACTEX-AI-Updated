@@ -5,3 +5,4 @@ moviepy==1.0.3
 imageio-ffmpeg>=0.4.9
 edge-tts>=6.1
 openai>=1.30
+yt-dlp>=2025.1.15
